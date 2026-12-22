@@ -693,6 +693,15 @@ class Srv(ThreadingHTTPServer):
     # bind while the old connections sit in TIME_WAIT (about a minute); without it "restart the editor" fails with "port in use".
     allow_reuse_address = os.name != 'nt'
 
+def _exit_with_parent():
+    """--exit-with-parent (the Mac app): the app holds our stdin open, so end of file means it has quit or crashed.
+    Taking LOCK first lets a request that is writing a save finish."""
+    try:
+        while sys.stdin.buffer.read(4096): pass
+    except (OSError, ValueError): pass
+    LOCK.acquire(timeout=60)
+    os._exit(0)
+
 def main():
     try: srv = Srv(('127.0.0.1', PORT), H)
     except OSError:
@@ -700,6 +709,7 @@ def main():
     url = f'http://127.0.0.1:{PORT}/'
     print('NHL 24 Roster Editor running at', url, '- press Ctrl+C to stop')
     if '--no-browser' not in sys.argv: threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+    if '--exit-with-parent' in sys.argv: threading.Thread(target=_exit_with_parent, daemon=True).start()
     try: srv.serve_forever()
     except KeyboardInterrupt: pass
 

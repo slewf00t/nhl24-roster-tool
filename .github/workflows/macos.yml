@@ -1,0 +1,48 @@
+name: macOS app
+
+# Builds the Apple silicon app on an Apple silicon runner, runs the tests there and smoke-tests the result.
+# The zip is a short-lived workflow artifact; this workflow never creates a release.
+on:
+  push:
+    branches: [main, mac-app]
+    paths: ['tool/**', 'tests/**', 'packaging/**', '.github/workflows/macos.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos-app:
+    name: build + smoke-test (arm64)
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Tests (pytest)
+        run: |
+          python -m pip install -r requirements-dev.txt lz4 xxhash
+          python -m pytest -q
+
+      - name: Build and smoke-test the app
+        run: packaging/build_macos.sh --smoke
+
+      - name: Keep the app
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-app
+          path: packaging/dist/NHL24-Roster-Editor-v*-macos-arm64.zip
+          retention-days: 7
+
+      - name: Keep the smoke-test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-smoke
+          path: packaging/dist/smoke
+          if-no-files-found: ignore
+          retention-days: 7

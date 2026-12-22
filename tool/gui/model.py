@@ -26,6 +26,9 @@ PATH_INFO = {'ok': False, 'source': 'none'}
 
 import glob, json, subprocess
 
+_IS_WINDOWS = os.name == 'nt'
+_IS_MAC = sys.platform == 'darwin'
+
 def _has_slots(p):
     try: return os.path.isdir(p) and any(n.startswith('RosterCustom') and os.path.isfile(os.path.join(p, n, 'DATA')) for n in os.listdir(p))
     except OSError: return False
@@ -34,6 +37,15 @@ class NoRostersError(ValueError):
     """The folder is the game's save folder, but it holds no Custom Roster yet (the game creates one only when a roster is saved in it)."""
     code = 'no_rosters'
 
+# PS4Recomp (the native Mac port, 24mac) keeps saves in <data>/saves/<game title> [CUSA37933]/user_<id>/RosterCustomN; this is the title part as a glob.
+_RECOMP_TITLE = '*[[]' + TITLE_ID + ']'
+
+def _is_recomp_dir(p):
+    """True for PS4Recomp's per-user save folder: .../saves/<game title> [CUSA37933]/user_<id>."""
+    p = os.path.normpath(p); title = os.path.dirname(p)
+    return (os.path.basename(p).startswith('user_') and os.path.basename(title).endswith('[' + TITLE_ID + ']')
+            and os.path.basename(os.path.dirname(title)) == 'saves')
+
 def _save_dir_candidates(path):
     """Folders under what the user picked that could be the game's save folder (the game folder, 'user', 'savedata' or the CUSAxxxxx folder itself)."""
     if not path: return
@@ -41,7 +53,9 @@ def _save_dir_candidates(path):
     if not os.path.isdir(path): return
     esc = glob.escape(path)
     for pat in (os.path.join('user', 'home', '*', 'savedata', '*'), os.path.join('home', '*', 'savedata', '*'),
-                os.path.join('*', 'user', 'home', '*', 'savedata', '*'), os.path.join('*', 'savedata', '*'), os.path.join('savedata', '*'), '', '*'):
+                os.path.join('*', 'user', 'home', '*', 'savedata', '*'), os.path.join('*', 'savedata', '*'), os.path.join('savedata', '*'),
+                os.path.join('data', 'saves', _RECOMP_TITLE, 'user_*'), os.path.join('saves', _RECOMP_TITLE, 'user_*'), os.path.join(_RECOMP_TITLE, 'user_*'),
+                os.path.join('*', 'data', 'saves', _RECOMP_TITLE, 'user_*'), 'user_*', '', '*'):
         c = [path] if not pat else glob.glob(os.path.join(esc, pat))
         for x in sorted(c, key=lambda y: (os.path.basename(y) != TITLE_ID, y)):
             if 'RosterBackups' in x.replace('\\', '/').split('/'): continue          # our own backups are not the game's saves
@@ -58,11 +72,13 @@ def find_empty_saves(path):
     """The game's own save folder (named after the title id) under what the user picked when it holds no Custom Roster yet, else None.
     Lets the editor say "your game folder is right, you just have no roster saved" instead of "nothing found"."""
     for x in _save_dir_candidates(path):
-        if os.path.basename(os.path.normpath(x)) == TITLE_ID and not _has_slots(x): return os.path.abspath(x)
+        if (os.path.basename(os.path.normpath(x)) == TITLE_ID or _is_recomp_dir(x)) and not _has_slots(x): return os.path.abspath(x)
     return None
 
 def _game_of(saves):
-    """.../<game>/user/home/<id>/savedata/<title>  ->  <game>;  anything else -> the folder above RosterTool."""
+    """.../<game>/user/home/<id>/savedata/<title>  ->  <game>;  PS4Recomp's <data>/saves/<title>/user_<id>  ->  <data>;
+    anything else -> the folder above RosterTool."""
+    if _is_recomp_dir(saves): return os.path.abspath(os.path.join(saves, '..', '..', '..'))
     parts = os.path.normpath(saves).split(os.sep)
     for i in range(len(parts) - 4):
         if parts[i] == 'user' and parts[i + 1] == 'home' and parts[i + 3] == 'savedata' and i > 0:
@@ -81,6 +97,9 @@ def _common_dirs():
         out += [os.path.join(os.environ.get('APPDATA', ''), 'shadPS4'), os.path.join(os.path.expanduser('~'), 'Documents', 'NHL 24')]
     else:
         out += [os.path.expanduser('~/NHL 24'), os.path.expanduser('~/Games/NHL 24')]
+        # not ~/Library/Application Support/PS4Recomp: 24mac copies the saves out of it on first launch and never reads it again,
+        # so finding it by itself could open a stale copy
+        if _IS_MAC: out += [os.path.expanduser('~/Library/Application Support/shadPS4')]
     return [x for x in out if x]
 
 def _apply_backup_keep(cfg):
@@ -130,7 +149,6 @@ def set_saves_folder(path):
     tmp = CONFIG + '.tmp'; json.dump(cfg, open(tmp, 'w', encoding='utf8'), indent=1); os.replace(tmp, CONFIG)
     return _apply(s, 'chosen')
 
-_IS_WINDOWS = os.name == 'nt'
 # The Windows folder picker. The Python that ships in the release zip is the "embeddable" build, which has no tkinter, so on Windows
 # the picker comes from PowerShell (present on every Windows 10/11); tkinter stays as the fallback and for other systems.
 _PS_PICKER = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8;Add-Type -AssemblyName System.Windows.Forms;"
@@ -139,6 +157,10 @@ _PS_PICKER = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8;Add-Type -Assembl
               "if($d.ShowDialog($o) -eq [System.Windows.Forms.DialogResult]::OK){[Console]::Out.Write($d.SelectedPath)}")
 _TK_PICKER = ("import tkinter as tk\nfrom tkinter import filedialog\nr=tk.Tk();r.withdraw()\n"
               "try: r.attributes('-topmost',True)\nexcept Exception: pass\nprint(filedialog.askdirectory(title='Select your NHL 24 game folder'))")
+
+# macOS: the standard folder dialog through AppleScript. Cancel (error -128) is an empty path, like the other pickers.
+_MAC_PICKER = ('tell me to activate\ntry\nreturn POSIX path of (choose folder with prompt "Select your NHL 24 game folder")\n'
+               'on error number -128\nreturn ""\nend try')
 
 def _run_picker(cmd):
     """Run a folder-picker process; returns the chosen path ('' when the person cancelled) or None when the picker could not run."""
@@ -155,6 +177,7 @@ def browse_folder():
     """Open the operating system's folder dialog (in a separate process so a missing tkinter cannot hurt the server)."""
     pickers = []
     if _IS_WINDOWS: pickers.append(['powershell.exe', '-NoProfile', '-NonInteractive', '-STA', '-ExecutionPolicy', 'Bypass', '-Command', _PS_PICKER])
+    if _IS_MAC: pickers.append(['/usr/bin/osascript', '-e', _MAC_PICKER])
     pickers.append([sys.executable, '-c', _TK_PICKER])
     for cmd in pickers:
         p = _run_picker(cmd)
@@ -838,6 +861,27 @@ def _posix_trash_cmds(paths):
             ['kioclient6', 'move'] + paths + ['trash:/'],
             ['kioclient5', 'move'] + paths + ['trash:/']]
 
+# macOS: Foundation's own "move to Trash", run through osascript's JavaScript. Unlike asking Finder it needs no Automation permission.
+# Every path is tried on its own; the first refusal stops the run and is reported.
+_MAC_TRASH = '''ObjC.import('Foundation');
+function run(argv) {
+  for (const p of argv) {
+    const err = Ref();
+    if (!$.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError($.NSURL.fileURLWithPath(p), null, err))
+      throw new Error(ObjC.unwrap(err[0].localizedDescription) || 'macOS refused');
+  }
+}'''
+
+def _mac_trash(paths):
+    paths = [str(p) for p in paths]
+    try:
+        r = subprocess.run(['/usr/bin/osascript', '-l', 'JavaScript', '-e', _MAC_TRASH] + paths, capture_output=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise OSError('could not move the backup to the Trash (%s); nothing was permanently deleted' % e)
+    if r.returncode != 0 or any(os.path.exists(p) for p in paths):
+        why = (r.stderr or b'').decode('utf-8', 'replace').strip().splitlines()
+        raise OSError('macOS did not move the backup to the Trash (%s); nothing was permanently deleted' % (why[-1] if why else 'code %s' % r.returncode))
+
 def _posix_trash(paths):
     paths = [str(p) for p in paths]
     for cmd in _posix_trash_cmds(paths):
@@ -856,8 +900,9 @@ def _posix_trash(paths):
                      'install one, or delete the folder from the backups directory yourself')
 
 def _os_trash(paths):
-    """Send folders to the operating system's trash (the Recycle Bin on Windows, the freedesktop trash on Linux).
+    """Send folders to the operating system's trash (the Recycle Bin on Windows, the Trash on macOS, the freedesktop trash on Linux).
     If there is no trash to use it refuses: this tool never permanently deletes anything on the user's behalf."""
+    if _IS_MAC: return _mac_trash(paths)
     if os.name != 'nt':
         return _posix_trash(paths)
     import ctypes

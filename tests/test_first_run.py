@@ -9,7 +9,7 @@ import pytest
 import model
 
 _MISSING = object()
-GLOBALS = ("SAVES", "BACKUPS", "PORT_DIR", "WRITABLE", "PROTECTED", "PATH_INFO", "CONFIG", "GAME_DIR", "_IS_WINDOWS")
+GLOBALS = ("SAVES", "BACKUPS", "PORT_DIR", "WRITABLE", "PROTECTED", "PATH_INFO", "CONFIG", "GAME_DIR", "_IS_WINDOWS", "_IS_MAC")
 HERE = os.path.dirname(os.path.abspath(__file__))
 GUI = os.path.join(os.path.dirname(HERE), "tool", "gui")
 
@@ -104,7 +104,7 @@ class _Run:
 
 
 def test_picker_uses_powershell_on_windows_and_reads_utf8(model_state, monkeypatch):
-    model._IS_WINDOWS = True
+    model._IS_WINDOWS, model._IS_MAC = True, False
     run = _Run((0, "D:\\Spiele\\NHL 24 \u00e4".encode("utf-8")))
     monkeypatch.setattr(model.subprocess, "run", run)
     assert model.browse_folder() == "D:\\Spiele\\NHL 24 \u00e4"
@@ -113,7 +113,7 @@ def test_picker_uses_powershell_on_windows_and_reads_utf8(model_state, monkeypat
 
 
 def test_picker_cancel_is_an_empty_path_not_an_error(model_state, monkeypatch):
-    model._IS_WINDOWS = True
+    model._IS_WINDOWS, model._IS_MAC = True, False
     run = _Run((0, b""))
     monkeypatch.setattr(model.subprocess, "run", run)
     assert model.browse_folder() == ""
@@ -121,7 +121,7 @@ def test_picker_cancel_is_an_empty_path_not_an_error(model_state, monkeypatch):
 
 
 def test_picker_falls_back_to_tkinter_when_powershell_fails(model_state, monkeypatch):
-    model._IS_WINDOWS = True
+    model._IS_WINDOWS, model._IS_MAC = True, False
     run = _Run(FileNotFoundError("no powershell"), (0, b"C:\\Games\\NHL 24\r\n"))
     monkeypatch.setattr(model.subprocess, "run", run)
     assert model.browse_folder() == "C:\\Games\\NHL 24"
@@ -129,7 +129,7 @@ def test_picker_falls_back_to_tkinter_when_powershell_fails(model_state, monkeyp
 
 
 def test_picker_reports_when_nothing_can_open(model_state, monkeypatch):
-    model._IS_WINDOWS = True
+    model._IS_WINDOWS, model._IS_MAC = True, False
     monkeypatch.setattr(model.subprocess, "run", _Run((1, b""), (1, b"")))
     with pytest.raises(ValueError) as e:
         model.browse_folder()
@@ -137,7 +137,7 @@ def test_picker_reports_when_nothing_can_open(model_state, monkeypatch):
 
 
 def test_picker_skips_powershell_off_windows(model_state, monkeypatch):
-    model._IS_WINDOWS = False
+    model._IS_WINDOWS, model._IS_MAC = False, False
     run = _Run((0, b"/home/me/NHL 24\n"))
     monkeypatch.setattr(model.subprocess, "run", run)
     assert model.browse_folder() == "/home/me/NHL 24"

@@ -83,6 +83,15 @@ You need at least one Custom Roster saved in NHL 24 first (the game creates it w
 
 On first start it copies the app to `~/.local/share/nhl24-roster-editor/app` and runs it from there, so your settings survive a new version. The update notice links to the release; download the new AppImage and start it instead of the old one. If it does not start, your system may lack FUSE: run it with `--appimage-extract-and-run`.
 
+## Mac app (Apple silicon, this fork)
+
+This fork adds a native macOS app around the editor: its own window, Python inside, arm64 only (no Rosetta). It needs macOS 12 or newer on an M-series Mac. The editor itself is the work of [hilals](https://github.com/hilals/nhl24-roster-tool); the original project has no license file, so this fork publishes source only. Ask the author before you share a built app with other people.
+
+- **Build it:** `packaging/build_macos.sh --smoke` on an Apple silicon Mac with the Xcode command line tools. The app lands in `packaging/dist` as a zip.
+- **First start:** the app is not notarized. If macOS blocks it, open **System Settings > Privacy & Security** and press **Open Anyway**.
+- **Game folder:** press **Browse** and pick your 24mac (PS4Recomp) folder, the one that contains `data`, or a shadPS4 game folder. Quit the game before you save a roster.
+- Settings live in `~/Library/Application Support/nhl24-roster-editor/app`, the log in `~/Library/Logs/NHL 24 Roster Editor.log`.
+
 <details>
 <summary><b>Run from source (development)</b></summary>
 

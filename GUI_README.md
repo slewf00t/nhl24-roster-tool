@@ -12,6 +12,8 @@ A small editor for NHL 24 custom-roster saves. It runs on your own PC: a local w
 
 *On Linux (x86_64, for example a Steam Deck in desktop mode)?* Download `NHL24-Roster-Editor-v…-x86_64.AppImage` from the same releases page instead, make it executable and start it, then open http://127.0.0.1:8765. Steps 4–6 are the same; type or paste the game folder path if no folder window opens.
 
+*On an Apple silicon Mac?* This fork has a native app: see "Mac app" in [README.md](README.md). It opens in its own window instead of the browser. In step 4 pick your 24mac folder (the one that contains `data`); its saves are in `data/saves` and the editor's backups go to `data/RosterBackups`.
+
 *Prefer to run from the repository instead?* Install Python 3.10 or newer from python.org (tick "Add python.exe to PATH" in the installer — you only do this once), then double-click `run_gui.bat` in the repository folder; the first time it installs two small helpers (`lz4`, `xxhash`). Steps 4–6 above are unchanged.
 
 ## Updating the tool
@@ -22,7 +24,7 @@ Either way, close the old copy first (the black window, or `taskkill /F /IM pyth
 
 ## Safety
 - Nothing is written until you press Save. "Discard" reloads the roster from disk.
-- Every save and every "Copy" makes a backup first. There is no permanent delete on purpose: the Backups section in Tools can move backups to the Windows Recycle Bin, or to the desktop trash on Linux (you can still restore them from there), and to go back to an older roster you restore its backup (Copy... -> pick a backup).
+- Every save and every "Copy" makes a backup first. There is no permanent delete on purpose: the Backups section in Tools can move backups to the Windows Recycle Bin, the Trash on a Mac, or to the desktop trash on Linux (you can still restore them from there), and to go back to an older roster you restore its backup (Copy... -> pick a backup).
 - Which rosters can be saved to: by default the three slots Custom Roster 5/6/7 (`RosterCustom4/5/6`) when the tool sits inside the game folder as in the original setup. If you picked the game folder in the editor, every custom roster found may be saved to. To limit that, add `"writable": ["RosterCustom4"]` to `config.json`.
 - Try changes in a spare roster slot first; the tool author has not been able to confirm everything in game.
 

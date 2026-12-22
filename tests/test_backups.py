@@ -206,6 +206,7 @@ class _Proc:
 def _fake_posix(monkeypatch, have, run):
     """Pretend to be Linux with only the helpers in `have` installed; `run` stands in for subprocess.run."""
     monkeypatch.setattr(os, "name", "posix")
+    monkeypatch.setattr(model, "_IS_MAC", False)
     monkeypatch.setattr(model.shutil, "which", lambda n: "/usr/bin/" + n if n in have else None)
     monkeypatch.setattr(model.subprocess, "run", run)
 
