@@ -14,7 +14,7 @@ permissions:
 jobs:
   macos-app:
     name: build + smoke-test (arm64)
-    runs-on: macos-latest
+    runs-on: macos-15                 # Apple silicon; pinned so the build does not change with the image
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
