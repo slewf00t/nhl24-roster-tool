@@ -1,3 +1,19 @@
+# 🍎 Mac user? Download the app here
+
+## [⬇️ DOWNLOAD FOR MAC](https://github.com/slewf00t/nhl24-roster-tool/releases/download/v2026.12.6-mac/NHL24-Roster-Editor-v2026.12.6-macos-arm64.zip)
+
+For Apple silicon Macs (M1 or newer), macOS 12 or newer. Nothing else to install.
+
+1. **Click the download link above.**
+2. **Open the zip** in your Downloads folder. You get **NHL 24 Roster Editor**.
+3. **Open the app.** The first time, macOS will block it. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+4. Press **Browse** and pick your 24mac folder (the one with `data` in it).
+
+Quit NHL 24 before you save, and keep a copy of your saves before your first edit.
+This is an early Mac build of [hilals' roster editor](https://github.com/hilals/nhl24-roster-tool). All credit for the editor goes to hilals.
+
+---
+
 <div align="center">
 
 # NHL 24 Roster Editor
